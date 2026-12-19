@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>问仙塔 · 修仙自动爬塔 Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell" data-mobile-tab="log">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-seal">塔</span>
+        <div>
+          <h1 class="brand-title">问仙塔</h1>
+          <span class="brand-sub">修仙自动肉鸽爬塔 · 文字验证版</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="speed-group" role="group" aria-label="战斗倍速">
+          <button class="btn btn-sm" data-speed="1">1x</button>
+          <button class="btn btn-sm" data-speed="2">2x</button>
+          <button class="btn btn-sm" data-speed="4">4x</button>
+        </div>
+        <button id="btn-pause" class="btn btn-sm">暂停</button>
+        <button id="btn-auto-salvage" class="btn btn-sm btn-toggle" title="自动将战力低于当前装备的掉落炼化为修为">自动炼化：开</button>
+        <button id="btn-pause-drop" class="btn btn-sm btn-toggle" title="掉落新装备时自动暂停以便查看">掉落暂停：关</button>
+        <button id="btn-restart" class="btn btn-sm btn-ghost">重开</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Layout -->
+    <main class="main-grid">
+      <!-- Left: Cultivator Info -->
+      <section class="panel panel-left">
+        <div class="panel-header">
+          <h2>修士道果</h2>
+          <span id="player-power" class="power-badge">战力 0</span>
+        </div>
+
+        <div class="realm-card">
+          <div class="realm-row">
+            <span id="realm-name" class="realm-name">炼气 · 初期</span>
+            <span id="root-badge" class="root-badge">未觉醒</span>
+          </div>
+          <div class="bar-wrap qi-wrap">
+            <div class="bar-label">
+              <span>修为</span>
+              <span id="qi-text" class="mono">0 / 100</span>
+            </div>
+            <div class="bar-track"><div id="qi-bar" class="bar-fill bar-qi"></div></div>
+          </div>
+          <button id="btn-breakthrough" class="btn btn-breakthrough hidden">
+            ⛈ 渡劫突破 [B]
+          </button>
+          <div id="overflow-hint" class="overflow-hint hidden"></div>
+        </div>
+
+        <div class="stats-grid" id="stats-grid"></div>
+
+        <div class="sub-section">
+          <h3>引擎共鸣</h3>
+          <div id="synergy-list" class="synergy-list"></div>
+        </div>
+
+        <div class="sub-section">
+          <div class="section-row">
+            <h3>双系法则</h3>
+            <span id="laws-count-text" class="muted mono">0</span>
+          </div>
+          <div id="laws-list" class="synergy-list"></div>
+        </div>
+
+        <div class="sub-section">
+          <h3>法宝装备</h3>
+          <div id="equipment-list" class="equipment-list"></div>
+        </div>
+      </section>
+
+      <!-- Center: Stage & Combat Log -->
+      <section class="panel panel-center">
+        <div class="floor-banner">
+          <div class="floor-info">
+            <span id="floor-title" class="floor-title">第 1 层</span>
+            <span id="floor-realm" class="floor-realm">塔域：炼气</span>
+          </div>
+          <div id="wave-nodes" class="wave-nodes"></div>
+          <div class="run-meta mono">
+            <span id="meta-rerolls" class="reroll-pill" title="悟道刷新次数">🎲 2</span>
+            <span id="meta-kills">斩妖 0</span>
+            <span id="meta-time">00:00</span>
+          </div>
+        </div>
+
+        <!-- Persistent Vertical Tower Stage (Portrait MT-style: climb up -> stop -> fight) -->
+        <div class="arena-stage theme-0" id="arena-stage">
+          <div class="arena-sky"></div>
+          <div class="tower-wall wall-left" id="wall-left"></div>
+          <div class="tower-wall wall-right" id="wall-right"></div>
+          <div class="tower-stairs" id="arena-tiles"></div>
+          <div class="arena-pillars" id="arena-pillars"></div>
+          <div class="tower-vignette"></div>
+
+          <!-- Top HUD Overlays -->
+          <div class="arena-hud-top">
+            <div id="stage-status-pill" class="stage-status-pill">登塔中…</div>
+            <div id="suppression-badge" class="suppression-badge neutral hidden">同境</div>
+            <div id="combo-counter" class="combo-counter hidden">连击 <span id="combo-num" class="mono">×0</span></div>
+            <div id="enrage-badge" class="enrage-badge hidden">💢 狂暴</div>
+          </div>
+          <div id="combo-toast-layer" class="combo-toast-layer"></div>
+          <div id="floor-banner-overlay" class="floor-banner-overlay hidden"></div>
+
+          <!-- Enemy Fighter Rig (Top-center, facing down) -->
+          <div class="fighter-rig rig-enemy is-idle hidden" id="rig-enemy">
+            <div id="enemy-traits" class="trait-row"></div>
+            <div class="overhead-hud">
+              <div class="overhead-name">
+                <span id="enemy-name">赤尾妖狼</span>
+                <span id="enemy-hp-text" class="mono">60/60</span>
+              </div>
+              <div class="bar-track bar-oh">
+                <div id="enemy-hp-bar" class="bar-fill bar-enemy-hp"></div>
+                <div id="enemy-shield-bar" class="bar-fill bar-shield"></div>
+              </div>
+              <div class="bar-track bar-atb-oh">
+                <div id="enemy-atk-bar" class="bar-fill bar-enemy-atb"></div>
+              </div>
+              <div id="enemy-skill-hint" class="enemy-skill-hint hidden"></div>
+              <div id="enemy-statuses" class="status-row status-center"></div>
+            </div>
+            <div class="sprite-body enemy-sprite" id="sprite-enemy">
+              <div class="sprite-aura"></div>
+              <div class="sprite-ring"></div>
+              <span class="sprite-glyph" id="enemy-icon">🐺</span>
+            </div>
+            <div class="ground-shadow"></div>
+            <div class="float-layer" id="float-enemy"></div>
+          </div>
+
+          <!-- Incoming Encounter Prop (Descends from top while climbing up) -->
+          <div class="incoming-prop hidden" id="incoming-prop">
+            <div class="prop-icon" id="prop-icon">🔮</div>
+            <div class="prop-label" id="prop-label">灵粹</div>
+            <div class="ground-shadow"></div>
+          </div>
+
+          <!-- Player Fighter Rig (Bottom-center, facing up into tower) -->
+          <div class="fighter-rig rig-player is-idle" id="rig-player">
+            <div id="summon-layer" class="summon-layer"></div>
+            <div class="float-layer" id="float-player"></div>
+            <div class="sprite-body player-sprite" id="sprite-player">
+              <div class="sprite-aura"></div>
+              <div class="sprite-ring"></div>
+              <span class="sprite-glyph" id="player-icon">🧘</span>
+              <div class="foot-dust"></div>
+            </div>
+            <div class="ground-shadow"></div>
+            <div class="overhead-hud hud-below">
+              <div id="player-statuses" class="status-row status-center"></div>
+              <div class="overhead-name">
+                <span>求道修士</span>
+                <span id="player-hp-text" class="mono">130/130</span>
+              </div>
+              <div class="bar-track bar-oh">
+                <div id="player-hp-bar" class="bar-fill bar-hp"></div>
+                <div id="player-shield-bar" class="bar-fill bar-shield"></div>
+              </div>
+              <div class="bar-track bar-atb-oh">
+                <div id="player-atk-bar" class="bar-fill bar-atb"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- VFX & Projectiles Layer -->
+          <div class="vfx-layer" id="vfx-layer"></div>
+        </div>
+
+        <!-- Mobile-only Quick Realm & Qi Bar -->
+        <div class="mobile-status-bar" id="mobile-status-bar">
+          <div class="mobile-qi-info">
+            <span id="mobile-realm-text" class="mobile-realm-text">炼气 · 初期</span>
+            <div class="bar-track mobile-qi-track"><div id="mobile-qi-bar" class="bar-fill bar-qi"></div></div>
+            <span id="mobile-qi-num" class="mono mobile-qi-num">0/300</span>
+          </div>
+          <button id="btn-mobile-bt" class="btn btn-xs btn-breakthrough-mini hidden">⛈ 渡劫</button>
+        </div>
+
+        <!-- Combat Log -->
+        <div class="log-panel">
+          <div class="log-header">
+            <h3>战斗纪要</h3>
+            <span class="hint-text">快捷键：1~4 选机缘 · R 刷新 · Space 暂停 · B 渡劫</span>
+          </div>
+          <div id="combat-log" class="combat-log"></div>
+        </div>
+      </section>
+
+      <!-- Right: Techniques, Talents, Loot -->
+      <section class="panel panel-right">
+        <div class="sub-section first">
+          <div class="section-row">
+            <h3>已修功法</h3>
+            <span id="tech-slots-text" class="muted mono">0 / 3</span>
+          </div>
+          <div id="tech-list" class="tech-list"></div>
+        </div>
+
+        <div class="sub-section">
+          <div class="section-row">
+            <h3>天赋 · 大道 · 灵粹</h3>
+            <span id="talent-count-text" class="muted mono">0</span>
+          </div>
+          <div id="talent-list" class="talent-list"></div>
+        </div>
+
+        <div class="sub-section">
+          <div class="section-row">
+            <h3>战利品暂存</h3>
+            <span id="loot-count-text" class="muted mono">0 / 4</span>
+          </div>
+          <div id="loot-list" class="loot-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Tab Bar (hidden on desktop) -->
+    <nav class="mobile-tabs" id="mobile-tabs" aria-label="功能切换">
+      <button class="mobile-tab active" data-tab="log">📜 战报</button>
+      <button class="mobile-tab" data-tab="char">🧘 修士</button>
+      <button class="mobile-tab" data-tab="build">📖 构筑 <span id="mobile-loot-dot" class="tab-dot hidden"></span></button>
+    </nav>
+  </div>
+
+  <!-- Modal Overlay (Start / Choice / Breakthrough / Defeat) -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div id="modal-content" class="modal-box"></div>
+  </div>
+
+  <!-- Data Modules -->
+  <script src="src/data/tags.js"></script>
+  <script src="src/data/realms.js"></script>
+  <script src="src/data/techniques.js"></script>
+  <script src="src/data/talents.js"></script>
+  <script src="src/data/events.js"></script>
+  <script src="src/data/equipment.js"></script>
+  <script src="src/data/enemies.js"></script>
+
+  <!-- Engine Modules (Art-Agnostic) -->
+  <script src="src/engine/eventBus.js"></script>
+  <script src="src/engine/rng.js"></script>
+  <script src="src/engine/stats.js"></script>
+  <script src="src/engine/combat.js"></script>
+  <script src="src/engine/game.js"></script>
+
+  <!-- Text UI Renderer -->
+  <script src="src/ui/renderer.js"></script>
+  <script src="src/ui/main.js"></script>
+</body>
+</html>
