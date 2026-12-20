@@ -126,6 +126,13 @@
       intentSpendHeal: 0,
       intentSpendCdr: 0,
       shatterShieldPct: 0,
+      // AoE / Cleave / Chain / Contagion modifiers
+      cleavePct: 0,
+      critSplashPct: 0,
+      chainLightningPct: 0,
+      deathSpread: 0,
+      frostNovaAoe: 0,
+      summonSplashPct: 0,
       // Origin & Curse rules
       omniElementDmg: 0,
       noShieldToPower: 0,
@@ -184,55 +191,55 @@
       bag.allDmgPct += distinctElements * bag.omniElementDmg;
     }
 
-    // 5. Apply Engine Resonance bonuses
+    // 5. Apply Engine Resonance bonuses (tightened so build matters without trivializing late floors)
     if (engineTiers.combo >= 1) {
-      bag.atkSpeedPct += 0.14;
-      bag.combo4thHit = 0.7;
+      bag.atkSpeedPct += 0.1;
+      bag.combo4thHit = 0.65;
     }
     if (engineTiers.combo >= 2) {
       bag.extraBasicHits += 1;
-      bag.basicDmgMult -= 0.22;
-      bag.atkSpeedPct += 0.12;
+      bag.basicDmgMult -= 0.25;
+      bag.atkSpeedPct += 0.08;
     }
     if (engineTiers.crit >= 1) {
-      bag.critRate += 0.1;
-      bag.critDmg += 0.25;
+      bag.critRate += 0.07;
+      bag.critDmg += 0.18;
     }
     if (engineTiers.crit >= 2) {
-      bag.critRate += 0.1;
-      bag.critHpPctDmg = 0.02;
+      bag.critRate += 0.07;
+      bag.critHpPctDmg = 0.015;
     }
     if (engineTiers.cast >= 1) {
-      bag.cdr += 0.12;
-      bag.skillDmgPct += 0.15;
+      bag.cdr += 0.09;
+      bag.skillDmgPct += 0.12;
     }
     if (engineTiers.cast >= 2) {
-      bag.doubleCastChance += 0.22;
+      bag.doubleCastChance += 0.16;
     }
     if (engineTiers.detonate >= 1) {
-      bag.burnDmgPct += 0.25;
-      bag.poisonDmgPct += 0.25;
-      bag.detonateDmgPct += 0.25;
+      bag.burnDmgPct += 0.18;
+      bag.poisonDmgPct += 0.18;
+      bag.detonateDmgPct += 0.18;
     }
     if (engineTiers.detonate >= 2) {
-      bag.detonatePayoffHeal = 0.04;
-      bag.detonatePayoffCdr = 0.4;
+      bag.detonatePayoffHeal = 0.03;
+      bag.detonatePayoffCdr = 0.35;
     }
     if (engineTiers.shield >= 1) {
-      bag.startShieldPct += 0.14;
-      bag.shieldGainPct += 0.2;
+      bag.startShieldPct += 0.1;
+      bag.shieldGainPct += 0.15;
     }
     if (engineTiers.shield >= 2) {
-      bag.shieldThornsDef = 1.5;
-      bag.shieldAllDmgPct = 0.18;
+      bag.shieldThornsDef = 1.25;
+      bag.shieldAllDmgPct = 0.14;
     }
     if (engineTiers.summon >= 1) {
-      bag.summonDmgPct += 0.3;
-      bag.summonSpeedPct += 0.18;
+      bag.summonDmgPct += 0.2;
+      bag.summonSpeedPct += 0.14;
     }
     if (engineTiers.summon >= 2) {
       bag.maxSummonsBonus += 2;
-      bag.summonHealOnHit += 0.008;
+      bag.summonHealOnHit += 0.006;
     }
 
     // Build list of active summon blueprints (capped by maxSummons)
@@ -244,7 +251,7 @@
       }
     };
     pushSum(bag.baseSummonSwords + bag.summonSwordCount, { id: 'sword', name: '青锋飞剑', icon: '🗡', color: '#d8e6f2', cd: 1.45, mult: bag.summonSwordMult, element: 'sword' });
-    pushSum(bag.summonCrowCount, { id: 'crow', name: '赤炎火鸦', icon: '🦅', color: '#ff9666', cd: 1.85, mult: bag.summonCrowMult, element: 'flame', addBurn: 1 });
+    pushSum(bag.summonCrowCount, { id: 'crow', name: '赤炎火鸦', icon: '🦅', color: '#ff9666', cd: 1.9, mult: bag.summonCrowMult, element: 'flame', addBurn: 1, isAoe: true });
     pushSum(bag.summonGolemCount, { id: 'golem', name: '玄冰傀儡', icon: '⛄', color: '#7ce3ff', cd: 2.15, mult: bag.summonGolemMult, element: 'ice', addFrost: 1, shieldPct: bag.summonGolemShield });
     pushSum(bag.summonSpriteCount, { id: 'sprite', name: '紫霄雷灵', icon: '🔮', color: '#b8a4ff', cd: 1.9, mult: bag.summonSpriteMult, element: 'thunder', addShock: 1 });
     pushSum(bag.summonBeetleCount, { id: 'beetle', name: '噬魂毒蛊', icon: '🪲', color: '#7be09b', cd: 1.55, mult: bag.summonBeetleMult, element: 'poison', addPoison: 1 });

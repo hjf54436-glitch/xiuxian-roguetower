@@ -102,17 +102,18 @@ function simulateRun(originId, seed, mode = 'smart', maxSimSeconds = 1200) {
           }
           if (opt.type === 'talent') {
             if (opt.data.kind === 'curse') {
-              // Avoid self-sabotaging curses (e.g., disableSummons when owning summons)
               if (opt.data.effect.disableSummons && p.stats.summonBlueprints.length > 0) score -= 80;
               else if (opt.data.effect.castHpCostPct && p.hp / p.stats.maxHp < 0.65) score -= 50;
               else if (opt.data.effect.techSlotCap && p.techniques.length > 2) score -= 30;
               else score += 24;
             } else {
               score += opt.data.kind === 'trigger' ? 22 : 14;
+              if (opt.data.isAoe) score += 24;
               if (opt.data.engine === p.stats.dominantEngine) score += 16;
             }
           } else if (opt.type === 'technique') {
             score += opt.isUpgrade ? 28 : 18;
+            if (opt.data.target === 'all') score += 22;
             if (opt.willReplace) score -= 18;
             if (opt.data.engine === p.stats.dominantEngine) score += 15;
           } else if (opt.type === 'equipment') {

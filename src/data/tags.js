@@ -98,7 +98,7 @@
       pair: ['flame', 'thunder'],
       icon: '⚡🔥',
       color: '#ffc46b',
-      desc: '灼烧与感电并存时触发【超载】爆炸（135% 攻击伤害，并对护盾造成 2.5 倍伤害）。',
+      desc: '灼烧与感电并存时触发【超载】全场 AOE 爆炸（110% 攻击伤害，对护盾 2.5 倍伤害）。',
     },
     {
       id: 'law_superconduct',
@@ -114,7 +114,7 @@
       pair: ['flame', 'poison'],
       icon: '🔥☠',
       color: '#a3f08d',
-      desc: '引爆灼烧或剧毒结算时，若目标同时中毒与灼烧，额外造成 95% 攻击伤害并互相 +1 层。',
+      desc: '引爆灼烧或剧毒结算时，若目标同时中毒与灼烧，对全场造成 75% 毒火溅射并互相 +1 层。',
     },
     {
       id: 'law_venom_blade',
@@ -158,9 +158,8 @@
       icon: '☯',
       color: '#ebc168',
       flavor: '「世人笑我灵根驳杂，却不知万法归宗！」',
-      bonusDesc: '每拥有 1 种不同属性的功法/法宝/天赋，全伤害 +10%（强烈鼓励混搭双系法则）。',
-      starterTech: 'tech_qingyun_sword',
-      stats: { omniElementDmg: 0.1 },
+      bonusDesc: '每拥有 1 种不同属性的功法/法宝/天赋，全伤害 +6%（鼓励混搭双系法则）。',
+      stats: { omniElementDmg: 0.06 },
     },
     {
       id: 'orig_sword_bone',
@@ -169,7 +168,6 @@
       color: '#7ce3ff',
       flavor: '「胎中带剑，一念御空，群剑随行。」',
       bonusDesc: '天生自带 1 枚悬浮【本命飞剑】协同攻击，但初始最大气血 -6%。',
-      starterTech: 'tech_qingyun_sword',
       stats: { maxHpPct: -0.06, baseSummonSwords: 1 },
     },
     {
@@ -178,9 +176,8 @@
       icon: '🩸',
       color: '#ff7b8a',
       flavor: '「不求龟甲护身，唯以杀伐续命！」',
-      bonusDesc: '无法获得护盾，但本应获得的护盾量转化为等额临时伤害增幅，且天生吸血 +10%、攻击 +12%。',
-      starterTech: 'tech_blood_slash',
-      stats: { noShieldToPower: 1, lifesteal: 0.1, atkPct: 0.12 },
+      bonusDesc: '无法获得护盾，护盾量转为临时增伤，天生吸血 +6%、攻击 +8%。',
+      stats: { noShieldToPower: 1, lifesteal: 0.06, atkPct: 0.08 },
     },
     {
       id: 'orig_alchemist',
@@ -189,7 +186,6 @@
       color: '#6bd49b',
       flavor: '「资质不够，丹药与机缘来凑！」',
       bonusDesc: '开局自带 4 次【悟道刷新】，灵泉/灵丹回复 +45%，每击杀 1 敌回复 5% 气血，炼化修为 +50%。',
-      starterTech: 'tech_lihuo_palm',
       stats: { healBonusPct: 0.45, healOnKillPct: 0.05, salvageQiPct: 0.5 },
       startRerolls: 4,
     },
@@ -199,9 +195,8 @@
       icon: '❄',
       color: '#be8cff',
       flavor: '「心如止水，施法如流，冰封千里。」',
-      bonusDesc: '冷却缩减 +14%，每场战斗开局获得 12% 护盾，但初始普攻攻速 -10%。',
-      starterTech: 'tech_frost_finger',
-      stats: { cdr: 0.14, startShieldPct: 0.12, atkSpeedPct: -0.1 },
+      bonusDesc: '冷却缩减 +10%，每战开局获得 10% 护盾，但初始攻速 -8%。',
+      stats: { cdr: 0.1, startShieldPct: 0.1, atkSpeedPct: -0.08 },
     },
   ];
 

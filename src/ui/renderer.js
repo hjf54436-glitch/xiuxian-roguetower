@@ -20,6 +20,13 @@
     return `<span class="eng-pill" style="color:${e.color}">${e.icon}${e.name}</span>`;
   }
 
+  function targetBadgeHtml(target, isAoe) {
+    if (target === 'all' || isAoe) return `<span class="target-pill target-all">🌊群体</span>`;
+    if (target === 'random') return `<span class="target-pill target-random">⚡弹射</span>`;
+    if (target === 'single') return `<span class="target-pill target-single">🎯单体</span>`;
+    return '';
+  }
+
   function itemStatsSummary(item) {
     const parts = [];
     if (item.stats.atk) parts.push(`攻击 +${item.stats.atk}`);
@@ -37,6 +44,7 @@
       this._lastLogId = 0;
       this._scrollY = 0;
       this._lastAdvanceProg = 0;
+      this._renderedEncounterKey = '';
       this._bindEvents();
       this._bindControls();
       this.renderFull(engine.getSnapshot());
@@ -135,31 +143,43 @@
       box.scrollTop = box.scrollHeight;
     }
 
+    _getEnemyX(uid) {
+      const list = this.engine.enemies || [];
+      const idx = list.findIndex((e) => e.uid === uid);
+      if (idx === -1 || list.length <= 1) return 50;
+      if (list.length === 2) return idx === 0 ? 34 : 66;
+      return idx === 0 ? 22 : idx === 1 ? 50 : 78;
+    }
+
     spawnFloat(ev) {
-      const layer = this.$(ev.target === 'player' ? 'float-player' : 'float-enemy');
-      const sprite = this.$(ev.target === 'player' ? 'sprite-player' : 'sprite-enemy');
+      let layer, sprite;
+      if (ev.target === 'player') {
+        layer = this.$('float-player');
+        sprite = this.$('sprite-player');
+      } else {
+        const uid = ev.enemyUid || (this.engine.enemies && this.engine.enemies[0] && this.engine.enemies[0].uid);
+        layer = document.getElementById(`float-${uid}`);
+        sprite = document.getElementById(`sprite-${uid}`);
+      }
       if (!layer) return;
       const el = document.createElement('div');
       el.className = 'float-num' + (ev.isCrit ? ' crit' : '');
-      const jitter = (Math.random() - 0.5) * 44;
+      const jitter = (Math.random() - 0.5) * 32;
       el.style.left = `calc(50% + ${jitter}px)`;
-      el.style.top = ev.isDot ? '42%' : '18%';
+      el.style.top = ev.isDot ? '44%' : '22%';
       el.style.color = ev.color || '#fff';
-      if (ev.text) {
-        el.textContent = ev.text;
-      } else if (ev.dodged) {
-        el.textContent = '闪避';
-      } else {
-        el.textContent = `${ev.isCrit ? '暴击 ' : ''}-${ev.amount}`;
-      }
+      if (ev.text) el.textContent = ev.text;
+      else if (ev.dodged) el.textContent = '闪避';
+      else el.textContent = `${ev.isCrit ? '暴击 ' : ''}-${ev.amount}`;
       layer.appendChild(el);
       setTimeout(() => el.remove(), 750);
 
       if (!ev.text && !ev.dodged && !ev.isDot && sprite) {
         const cls = ev.target === 'player' ? 'hit-recoil-down' : 'hit-recoil-up';
-        this.triggerAnim(sprite, cls, 210);
+        this.triggerAnim(sprite, cls, 200);
         const y = ev.target === 'player' ? 74 : 28;
-        this.spawnVfxEl(`<div class="vfx-spark" style="left:${50 + (Math.random() - 0.5) * 14}%;top:${y + (Math.random() - 0.5) * 6}%;--col:${ev.isCrit ? '#ffd166' : '#fff'}"></div>`, 240);
+        const x = ev.target === 'player' ? 50 : this._getEnemyX(ev.enemyUid);
+        this.spawnVfxEl(`<div class="vfx-spark" style="left:${x + (Math.random() - 0.5) * 6}%;top:${y + (Math.random() - 0.5) * 6}%;--col:${ev.isCrit ? '#ffd166' : '#fff'}"></div>`, 240);
         if (ev.isCrit) this.shakeArena('sm');
       }
     }
@@ -193,16 +213,22 @@
 
     playBasicAttack(ev) {
       if (ev.actor === 'player') {
-        this.triggerAnim(this.$('sprite-player'), 'lunge-up', 230);
-        const col = G.TAGS[ev.tag] ? G.TAGS[ev.tag].color : '#ffd166';
-        this.spawnVfxEl(`<div class="vfx-slash" style="--ang:-24deg;background:linear-gradient(90deg,transparent,#fff,${col},transparent);box-shadow:0 0 12px ${col}"></div>`, 260);
+        this.triggerAnim(this.$('sprite-player'), 'lunge-up', 220);
+        const col = G.ELEMENTS[ev.tag] ? G.ELEMENTS[ev.tag].color : '#ffd166';
+        const x = this._getEnemyX(ev.enemyUid);
+        if (ev.isCleave) {
+          this.spawnVfxEl(`<div class="vfx-aoe-wave" style="--col:${col};height:16px"></div>`, 280);
+        } else {
+          this.spawnVfxEl(`<div class="vfx-slash" style="left:${x}%;--ang:-24deg;background:linear-gradient(90deg,transparent,#fff,${col},transparent);box-shadow:0 0 12px ${col}"></div>`, 260);
+        }
         if (ev.hits >= 2) {
           setTimeout(() => {
-            this.spawnVfxEl(`<div class="vfx-slash" style="--ang:24deg;background:linear-gradient(90deg,transparent,#fff,${col},transparent);box-shadow:0 0 12px ${col}"></div>`, 260);
+            this.spawnVfxEl(`<div class="vfx-slash" style="left:${x}%;--ang:24deg;background:linear-gradient(90deg,transparent,#fff,${col},transparent);box-shadow:0 0 12px ${col}"></div>`, 260);
           }, 90);
         }
       } else {
-        this.triggerAnim(this.$('sprite-enemy'), 'lunge-down', 250);
+        const sp = document.getElementById(`sprite-${ev.enemyUid}`);
+        if (sp) this.triggerAnim(sp, 'lunge-down', 240);
       }
     }
 
@@ -210,53 +236,69 @@
       const tpl = ev.tech;
       if (!tpl) return;
       const tag = tpl.tag || 'sword';
-      const col = G.TAGS[tag] ? G.TAGS[tag].color : '#ebc168';
+      const col = G.ELEMENTS[tag] ? G.ELEMENTS[tag].color : '#ebc168';
+      const x = ev.isAoe ? 50 : this._getEnemyX(ev.enemyUid);
       this.triggerAnim(this.$('sprite-player'), 'lunge-up', 260);
       this.triggerAnim(this.$('sprite-player'), 'cast-glow', 340);
       this.spawnVfxEl(`<div class="vfx-callout" style="top:58%;color:${col}">《${tpl.name}》${ev.isEcho ? '·连发' : ''}</div>`, 760);
 
+      if (ev.isAoe) {
+        this.spawnVfxEl(`<div class="vfx-aoe-wave" style="--col:${col}"></div>`, 380);
+      }
+
       if (tag === 'sword') {
-        const angles = tpl.id === 'tech_wanjian' ? [-45, -15, 20, 50] : [-34, 30];
+        const angles = ev.isAoe ? [-40, 0, 40] : [-34, 30];
         angles.forEach((ang, i) => {
           setTimeout(() => {
-            this.spawnVfxEl(`<div class="vfx-slash" style="--ang:${ang}deg;width:140px;height:20px"></div>`, 300);
-          }, i * 65);
+            const sx = ev.isAoe ? 26 + i * 24 : x;
+            this.spawnVfxEl(`<div class="vfx-slash" style="left:${sx}%;--ang:${ang}deg;width:130px;height:18px"></div>`, 300);
+          }, i * 60);
         });
         this.shakeArena('sm');
       } else if (tag === 'flame') {
-        this.spawnVfxEl(`<div class="vfx-projectile" style="--from:68%;--to:28%;--col:#ff8547;width:18px;height:28px"></div>`, 220);
+        this.spawnVfxEl(`<div class="vfx-projectile" style="left:${x}%;--from:68%;--to:28%;--col:#ff8547;width:18px;height:28px"></div>`, 200);
         setTimeout(() => {
-          this.spawnVfxEl(`<div class="vfx-flame-nova"></div>`, 440);
+          if (ev.isAoe) {
+            [24, 50, 76].forEach((px) => this.spawnVfxEl(`<div class="vfx-flame-nova" style="left:${px}%;width:100px;height:100px"></div>`, 420));
+          } else {
+            this.spawnVfxEl(`<div class="vfx-flame-nova" style="left:${x}%"></div>`, 420);
+          }
           this.shakeArena('lg');
-        }, 120);
+        }, 110);
       } else if (tag === 'thunder') {
         this.spawnVfxEl(`<div class="vfx-flash"></div>`, 240);
-        const bolts = tpl.id === 'tech_jiuxiao_thunder' ? 3 : 1;
-        for (let i = 0; i < bolts; i++) {
+        const bolts = ev.isAoe ? [24, 50, 76] : [x];
+        bolts.forEach((bx, i) => {
           setTimeout(() => {
-            const dx = (i - (bolts - 1) / 2) * 8;
             this.spawnVfxEl(`
-              <svg class="vfx-lightning" style="left:${50 + dx}%" viewBox="0 0 60 180" preserveAspectRatio="none">
+              <svg class="vfx-lightning" style="left:${bx}%" viewBox="0 0 60 180" preserveAspectRatio="none">
                 <polyline points="32,0 16,58 36,64 12,126 30,130 22,180" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
                 <polyline points="32,0 16,58 36,64 12,126 30,130 22,180" fill="none" stroke="#b8a4ff" stroke-width="10" stroke-opacity="0.55" stroke-linejoin="round"/>
               </svg>`, 340);
-          }, i * 75);
-        }
+          }, i * 70);
+        });
         this.shakeArena('lg');
       } else if (tag === 'poison') {
-        this.spawnVfxEl(`<div class="vfx-projectile" style="--from:68%;--to:28%;--col:#7be09b;width:14px;height:24px"></div>`, 200);
+        this.spawnVfxEl(`<div class="vfx-projectile" style="left:${x}%;--from:68%;--to:28%;--col:#7be09b;width:14px;height:24px"></div>`, 190);
         setTimeout(() => {
-          this.spawnVfxEl(`<div class="vfx-poison"></div>`, 560);
-          this.spawnVfxEl(`<div class="vfx-poison" style="left:46%;top:31%;width:100px"></div>`, 520);
+          if (ev.isAoe) {
+            [26, 50, 74].forEach((px) => this.spawnVfxEl(`<div class="vfx-poison" style="left:${px}%;width:105px"></div>`, 540));
+          } else {
+            this.spawnVfxEl(`<div class="vfx-poison" style="left:${x}%"></div>`, 540);
+          }
         }, 100);
       } else if (tag === 'ice') {
-        this.spawnVfxEl(`<div class="vfx-projectile" style="--from:68%;--to:28%;--col:#7ce3ff;width:16px;height:26px"></div>`, 200);
+        this.spawnVfxEl(`<div class="vfx-projectile" style="left:${x}%;--from:68%;--to:28%;--col:#7ce3ff;width:16px;height:26px"></div>`, 190);
         setTimeout(() => {
-          this.spawnVfxEl(`<div class="vfx-ice-nova"></div>`, 420);
+          if (ev.isAoe) {
+            [24, 50, 76].forEach((px) => this.spawnVfxEl(`<div class="vfx-ice-nova" style="left:${px}%;width:105px;height:105px"></div>`, 420));
+          } else {
+            this.spawnVfxEl(`<div class="vfx-ice-nova" style="left:${x}%"></div>`, 420);
+          }
           this.shakeArena('sm');
         }, 100);
       } else if (tag === 'blood') {
-        this.spawnVfxEl(`<div class="vfx-slash" style="--ang:-30deg;width:140px;height:20px;background:linear-gradient(90deg,transparent,#fff,#ff5c72,transparent);box-shadow:0 0 18px #ff5c72"></div>`, 290);
+        this.spawnVfxEl(`<div class="vfx-slash" style="left:${x}%;--ang:-30deg;width:140px;height:20px;background:linear-gradient(90deg,transparent,#fff,#ff5c72,transparent);box-shadow:0 0 18px #ff5c72"></div>`, 290);
         this.spawnVfxEl(`<div class="vfx-shield-wave" style="border-color:#ff5c72;box-shadow:0 0 16px #ff5c72"></div>`, 420);
         this.shakeArena('sm');
       } else {
@@ -268,25 +310,31 @@
     playSummonAttack(ev) {
       const el = document.querySelector(`.summon-unit[data-sidx="${ev.index}"]`);
       if (el) this.triggerAnim(el, 'attacking', 250);
-      const offsetX = (ev.index % 2 === 0 ? -1 : 1) * (12 + Math.floor(ev.index / 2) * 8);
-      this.spawnVfxEl(`<div class="vfx-projectile" style="left:${50 + offsetX}%;--from:70%;--to:28%;--col:${ev.color};width:8px;height:16px"></div>`, 180);
+      const tx = ev.isAoe ? 50 : this._getEnemyX(ev.enemyUid);
+      this.spawnVfxEl(`<div class="vfx-projectile" style="left:${tx}%;--from:70%;--to:28%;--col:${ev.color};width:8px;height:16px"></div>`, 180);
     }
 
     playEnemySkillVfx(ev) {
-      this.triggerAnim(this.$('sprite-enemy'), 'lunge-down', 280);
-      this.triggerAnim(this.$('sprite-enemy'), 'cast-glow', 340);
-      this.spawnVfxEl(`<div class="vfx-callout" style="top:38%;color:#ff7b7b">【${ev.name}】</div>`, 760);
-      this.spawnVfxEl(`<div class="vfx-projectile" style="--from:32%;--to:74%;--col:#ff6b6b;width:16px;height:26px"></div>`, 200);
+      const sp = document.getElementById(`sprite-${ev.enemyUid}`);
+      if (sp) {
+        this.triggerAnim(sp, 'lunge-down', 280);
+        this.triggerAnim(sp, 'cast-glow', 340);
+      }
+      const x = this._getEnemyX(ev.enemyUid);
+      this.spawnVfxEl(`<div class="vfx-callout" style="left:${x}%;top:38%;color:#ff7b7b">【${ev.name}】</div>`, 760);
+      this.spawnVfxEl(`<div class="vfx-projectile" style="left:${x}%;--from:32%;--to:74%;--col:#ff6b6b;width:16px;height:26px"></div>`, 200);
       setTimeout(() => this.shakeArena(ev.kind === 'boss' || ev.kind === 'tribulation' ? 'lg' : 'sm'), 120);
     }
 
     playEnemyDeath(ev) {
-      const icon = ev.enemy ? ev.enemy.icon : '💀';
-      this.spawnVfxEl(`<div class="vfx-death-ghost">${icon}</div>`, 500);
-      for (let i = 0; i < 4; i++) {
+      const e = ev.enemy;
+      const icon = e ? e.icon : '💀';
+      const x = e ? this._getEnemyX(e.uid) : 50;
+      this.spawnVfxEl(`<div class="vfx-death-ghost" style="left:${x}%">${icon}</div>`, 500);
+      for (let i = 0; i < 3; i++) {
         setTimeout(() => {
-          const arc = (i % 2 === 0 ? 1 : -1) * (28 + Math.random() * 44);
-          this.spawnVfxEl(`<div class="vfx-qi-orb" style="--arc:${arc}px"></div>`, 620);
+          const arc = (i % 2 === 0 ? 1 : -1) * (24 + Math.random() * 40);
+          this.spawnVfxEl(`<div class="vfx-qi-orb" style="left:${x}%;--arc:${arc}px"></div>`, 600);
         }, i * 55);
       }
     }
@@ -506,7 +554,7 @@
 
     renderStageStatic(snap) {
       const rigP = this.$('rig-player');
-      const rigE = this.$('rig-enemy');
+      const form = this.$('enemy-formation');
       const prop = this.$('incoming-prop');
       const pill = this.$('stage-status-pill');
       const supEl = this.$('suppression-badge');
@@ -523,7 +571,8 @@
       if (snap.phase === 'ADVANCING') {
         rigP.classList.add('is-walking');
         rigP.classList.remove('is-idle');
-        rigE.classList.add('hidden');
+        form.classList.add('hidden');
+        this._renderedEncounterKey = '';
         supEl.classList.add('hidden');
         this.$('combo-counter').classList.add('hidden');
         this.$('enrage-badge').classList.add('hidden');
@@ -534,41 +583,69 @@
         prop.classList.remove('hidden');
         this.$('prop-icon').textContent = snap.breakthroughQueued ? '⛈' : nextMeta.icon;
         this.$('prop-label').textContent = snap.breakthroughQueued ? '天劫降临' : nextMeta.label;
-      } else if (snap.phase === 'COMBAT' && snap.enemy) {
+      } else if (snap.phase === 'COMBAT' && snap.enemies && snap.enemies.length > 0) {
         rigP.classList.remove('is-walking');
         rigP.classList.add('is-idle');
         prop.classList.add('hidden');
-        rigE.classList.remove('hidden');
-        const e = snap.enemy;
-        const eRealm = G.REALMS[e.realmIndex];
-        this.$('enemy-icon').textContent = e.icon;
-        this.$('enemy-name').textContent = `${e.name}`;
-        rigE.classList.toggle('is-boss', e.kind === 'boss');
-        rigE.classList.toggle('is-trib', e.kind === 'tribulation');
-        pill.textContent = e.kind === 'tribulation'
-          ? `⛈ 渡劫 · ${G.REALMS[e.targetRealmIndex].name}`
-          : `${eRealm.shortName} · ${e.title}`;
+        form.classList.remove('hidden');
 
-        const sup = G.getSuppression(p.realmIndex, e.realmIndex);
+        const encKey = snap.enemies.map((e) => e.uid).join('_');
+        if (this._renderedEncounterKey !== encKey) {
+          this._renderedEncounterKey = encKey;
+          form.className = `enemy-formation pack-${snap.enemies.length}`;
+          form.innerHTML = snap.enemies.map((e) => {
+            const trHtml = (e.traits || []).map((tid) => {
+              const tr = G.ENEMY_TRAITS[tid];
+              return tr ? `<span class="trait-pill" style="color:${tr.color}" title="${tr.desc}">${tr.icon}${tr.name}</span>` : '';
+            }).join('');
+            const kCls = e.kind === 'boss' ? ' is-boss' : e.kind === 'tribulation' ? ' is-trib' : e.kind === 'elite' ? ' is-elite' : '';
+            return `
+              <div class="fighter-rig rig-enemy is-idle${kCls}" id="rig-${e.uid}">
+                <div class="trait-row">${trHtml}</div>
+                <div class="overhead-hud">
+                  <div class="overhead-name">
+                    <span>${e.name}</span>
+                    <span id="hp-text-${e.uid}" class="mono">${e.hp}/${e.maxHp}</span>
+                  </div>
+                  <div class="bar-track bar-oh">
+                    <div id="hp-bar-${e.uid}" class="bar-fill bar-enemy-hp" style="width:100%"></div>
+                    <div id="sh-bar-${e.uid}" class="bar-fill bar-shield" style="width:0%"></div>
+                  </div>
+                  <div class="bar-track bar-atb-oh">
+                    <div id="atb-${e.uid}" class="bar-fill bar-enemy-atb"></div>
+                  </div>
+                  <div id="sk-${e.uid}" class="enemy-skill-hint hidden"></div>
+                  <div id="st-${e.uid}" class="status-row status-center"></div>
+                </div>
+                <div class="sprite-body enemy-sprite" id="sprite-${e.uid}">
+                  <div class="sprite-aura"></div>
+                  <div class="sprite-ring"></div>
+                  <span class="sprite-glyph">${e.icon}</span>
+                </div>
+                <div class="ground-shadow"></div>
+                <div class="float-layer" id="float-${e.uid}"></div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const lead = snap.enemies.find((e) => e.kind === snap.encounterKind) || snap.enemies[0];
+        const eRealm = G.REALMS[lead.realmIndex];
+        pill.textContent = lead.kind === 'tribulation'
+          ? `⛈ 渡劫 · ${G.REALMS[lead.targetRealmIndex].name}`
+          : `${eRealm.shortName} · ${snap.enemies.length > 1 ? `敌群 ×${snap.enemies.length}` : lead.title}`;
+
+        const sup = G.getSuppression(p.realmIndex, lead.realmIndex);
         supEl.classList.remove('hidden');
         supEl.textContent = sup.label;
         supEl.className = `suppression-badge ${sup.type}`;
-
-        // Render enemy trait pills
-        const trEl = this.$('enemy-traits');
-        if (trEl) {
-          trEl.innerHTML = (e.traits || []).map((tid) => {
-            const tr = G.ENEMY_TRAITS[tid];
-            return tr ? `<span class="trait-pill" style="color:${tr.color}" title="${tr.desc}">${tr.icon}${tr.name}</span>` : '';
-          }).join('');
-        }
       } else {
         rigP.classList.remove('is-walking');
         rigP.classList.add('is-idle');
         prop.classList.add('hidden');
         if (snap.phase === 'START') {
-          rigE.classList.add('hidden');
-          pill.textContent = '择灵根入塔';
+          form.classList.add('hidden');
+          pill.textContent = '择出身入塔';
         }
       }
     }
@@ -588,7 +665,7 @@
           return `
             <div class="tech-card" style="border-left-color:${rar.color}">
               <div class="tech-top">
-                <span class="tech-name">${tagBadgeHtml(tpl.tag)}${engBadgeHtml(tpl.engine)}${tpl.name}</span>
+                <span class="tech-name">${tagBadgeHtml(tpl.tag)}${engBadgeHtml(tpl.engine)}${targetBadgeHtml(tpl.target)}${tpl.name}</span>
                 <span class="tech-lv mono">Lv.${t.level} ${tpl.kind === 'passive' ? '被动' : ''}</span>
               </div>
               <div class="tech-desc">${tpl.desc(t.level)}</div>
@@ -680,7 +757,7 @@
 
         const prop = this.$('incoming-prop');
         if (prop) {
-          const targetY = snap.nextNode === 'pickup' ? 72 : 28;
+          const targetY = snap.nextNode === 'pickup' || snap.nextNode === 'rest' ? 72 : 28;
           const y = -12 + (targetY - -12) * snap.advanceProgress;
           prop.style.top = `${y}%`;
         }
@@ -688,8 +765,7 @@
       }
       this._lastAdvanceProg = 0;
 
-      if (snap.phase !== 'COMBAT' || !snap.enemy || !p.stats) return;
-      const e = snap.enemy;
+      if (snap.phase !== 'COMBAT' || !snap.enemies || !snap.enemies.length || !p.stats) return;
       const s = p.stats;
 
       // Combo counter & enrage badge
@@ -718,40 +794,52 @@
         this.$('player-atk-bar').style.width = atb + '%';
       }
 
-      // Enemy HP / Shield / ATB
-      this.$('enemy-hp-bar').style.width = Math.max(0, (e.hp / e.maxHp) * 100) + '%';
-      this.$('enemy-shield-bar').style.width = Math.min(100, (e.shield / e.maxHp) * 100) + '%';
-      this.$('enemy-hp-text').textContent = `${e.hp}/${e.maxHp}${e.shield > 0 ? `+${e.shield}` : ''}`;
-      if (e.attackInterval) {
-        const eatb = Math.max(0, Math.min(100, (1 - e.attackTimer / e.attackInterval) * 100));
-        this.$('enemy-atk-bar').style.width = eatb + '%';
+      // Update EVERY enemy unit in formation
+      for (const e of snap.enemies) {
+        const rig = document.getElementById(`rig-${e.uid}`);
+        if (!rig) continue;
+        rig.classList.toggle('is-dead', e.hp <= 0);
+        const hpBar = document.getElementById(`hp-bar-${e.uid}`);
+        const shBar = document.getElementById(`sh-bar-${e.uid}`);
+        const hpTxt = document.getElementById(`hp-text-${e.uid}`);
+        const atbEl = document.getElementById(`atb-${e.uid}`);
+        const skEl = document.getElementById(`sk-${e.uid}`);
+        const stEl = document.getElementById(`st-${e.uid}`);
+        const spEl = document.getElementById(`sprite-${e.uid}`);
+        if (hpBar) hpBar.style.width = Math.max(0, (e.hp / e.maxHp) * 100) + '%';
+        if (shBar) shBar.style.width = Math.min(100, (e.shield / e.maxHp) * 100) + '%';
+        if (hpTxt) hpTxt.textContent = `${e.hp}/${e.maxHp}${e.shield > 0 ? `+${e.shield}` : ''}`;
+        if (atbEl && e.attackInterval) {
+          const eatb = Math.max(0, Math.min(100, (1 - e.attackTimer / e.attackInterval) * 100));
+          atbEl.style.width = eatb + '%';
+        }
+        if (skEl) {
+          if (e.skill && e.hp > 0) {
+            skEl.classList.remove('hidden');
+            skEl.textContent = `${e.skill.name} ${Math.max(0, e.skill.timer).toFixed(1)}s`;
+          } else {
+            skEl.classList.add('hidden');
+          }
+        }
+        if (stEl) {
+          const eSt = [];
+          if (e.statuses.freezeTimer > 0) eSt.push(`<span class="status-pill status-frozen">❄冻</span>`);
+          if (e.statuses.burn > 0) eSt.push(`<span class="status-pill status-burn">🔥${e.statuses.burn}</span>`);
+          if (e.statuses.frost > 0) eSt.push(`<span class="status-pill status-frost">❄${e.statuses.frost}</span>`);
+          if (e.statuses.poison > 0) eSt.push(`<span class="status-pill status-poison">☠${e.statuses.poison}</span>`);
+          if (e.statuses.shock > 0) eSt.push(`<span class="status-pill status-shock">⚡${e.statuses.shock}</span>`);
+          if (e.statuses.wound > 0) eSt.push(`<span class="status-pill status-wound">🩸</span>`);
+          stEl.innerHTML = eSt.join('');
+        }
+        if (spEl) spEl.classList.toggle('is-frozen', e.statuses.freezeTimer > 0);
       }
 
-      const skHint = this.$('enemy-skill-hint');
-      if (e.skill) {
-        skHint.classList.remove('hidden');
-        skHint.textContent = `技能蓄力：【${e.skill.name}】 ${Math.max(0, e.skill.timer).toFixed(1)}s`;
-      } else {
-        skHint.classList.add('hidden');
-      }
-
-      // Status pills
+      // Player status pills
       const pSt = [];
       if (p.combat && p.combat.swordIntent > 0) pSt.push(`<span class="status-pill status-intent">⚔ 剑意×${p.combat.swordIntent}</span>`);
       if (p.combat && p.combat.statuses.burn > 0) pSt.push(`<span class="status-pill status-burn">🔥 灼烧×${p.combat.statuses.burn}</span>`);
       if (p.combat && p.combat.statuses.poison > 0) pSt.push(`<span class="status-pill status-poison">☠ 剧毒×${p.combat.statuses.poison}</span>`);
       this.$('player-statuses').innerHTML = pSt.join('');
-
-      const eSt = [];
-      if (e.statuses.freezeTimer > 0) eSt.push(`<span class="status-pill status-frozen">❄ 冻结 ${e.statuses.freezeTimer.toFixed(1)}s</span>`);
-      if (e.statuses.burn > 0) eSt.push(`<span class="status-pill status-burn">🔥${e.statuses.burn}</span>`);
-      if (e.statuses.frost > 0) eSt.push(`<span class="status-pill status-frost">❄${e.statuses.frost}</span>`);
-      if (e.statuses.poison > 0) eSt.push(`<span class="status-pill status-poison">☠${e.statuses.poison}</span>`);
-      if (e.statuses.shock > 0) eSt.push(`<span class="status-pill status-shock">⚡${e.statuses.shock}</span>`);
-      if (e.statuses.wound > 0) eSt.push(`<span class="status-pill status-wound">🩸重伤</span>`);
-      this.$('enemy-statuses').innerHTML = eSt.join('');
-      const eSprite = this.$('sprite-enemy');
-      if (eSprite) eSprite.classList.toggle('is-frozen', e.statuses.freezeTimer > 0);
 
       // Tech CD bars
       p.techniques.forEach((t, idx) => {
@@ -934,7 +1022,7 @@
               <span style="color:${rar.color}">${rar.name}</span>
             </div>
             <div class="choice-name">${tpl.icon} ${tpl.name}</div>
-            <div>${tagBadgeHtml(tpl.tag)}${engBadgeHtml(tpl.engine)}</div>
+            <div>${tagBadgeHtml(tpl.tag)}${engBadgeHtml(tpl.engine)}${targetBadgeHtml(tpl.target)}</div>
             <div class="choice-desc">${tpl.desc(opt.nextLevel)}</div>
             ${opt.willReplace ? `<div class="replace-note">🔄 槽位已满，点击可替换旧功法</div>` : ''}
             <div class="choice-key">${keyLabel}</div>
@@ -953,7 +1041,7 @@
               <span style="color:${rar.color}">${rar.name}</span>
             </div>
             <div class="choice-name">${d.name}</div>
-            <div>${tagBadgeHtml(d.tag)}${engBadgeHtml(d.engine)}</div>
+            <div>${tagBadgeHtml(d.tag)}${engBadgeHtml(d.engine)}${targetBadgeHtml(null, d.isAoe)}</div>
             <div class="choice-desc">${d.desc}</div>
             <div class="choice-key">${keyLabel}</div>
           </button>

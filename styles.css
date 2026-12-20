@@ -1746,3 +1746,218 @@ html, body {
   transform: translate(-50%, -50%);
   animation: novaExpand 0.4s ease-out forwards;
 }
+
+/* === Multi-Enemy Formation (1~3 Enemies across upper tower landing) === */
+.enemy-formation {
+  position: absolute;
+  top: 32px;
+  left: 6%;
+  right: 6%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(4px, 1.5vw, 18px);
+  z-index: 5;
+}
+.enemy-formation .fighter-rig.rig-enemy {
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex: 0 1 auto;
+  width: clamp(104px, 30%, 160px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.enemy-formation .fighter-rig.rig-enemy.is-dead {
+  opacity: 0;
+  transform: translateY(-16px) scale(0.7);
+  pointer-events: none;
+}
+.enemy-formation.pack-3 .overhead-hud { width: 100%; max-width: 118px; padding: 3px 4px; }
+.enemy-formation.pack-3 .sprite-body { width: calc(var(--sprite-sz) * 0.8); height: calc(var(--sprite-sz) * 0.8); }
+.enemy-formation.pack-3 .sprite-glyph { font-size: calc(var(--sprite-sz) * 0.39); }
+.enemy-formation.pack-3 .rig-enemy.is-boss .sprite-body { width: calc(var(--sprite-sz) * 1.15); height: calc(var(--sprite-sz) * 1.15); }
+.enemy-formation.pack-3 .rig-enemy.is-boss .sprite-glyph { font-size: calc(var(--sprite-sz) * 0.56); }
+.enemy-formation.pack-3 .rig-enemy.is-elite .sprite-body { width: calc(var(--sprite-sz) * 0.96); height: calc(var(--sprite-sz) * 0.96); }
+.enemy-formation.pack-3 .overhead-name { font-size: 9.5px; }
+.enemy-formation.pack-2 .overhead-hud { width: 100%; max-width: 138px; }
+.enemy-formation.pack-2 .sprite-body { width: calc(var(--sprite-sz) * 0.9); height: calc(var(--sprite-sz) * 0.9); }
+
+/* Wide sweeping AoE VFX across the whole enemy formation */
+.vfx-aoe-wave {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  width: 84%;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent 0%, var(--col, #ffd166) 25%, #fff 50%, var(--col, #ffd166) 75%, transparent 100%);
+  box-shadow: 0 0 22px var(--col, #ffd166);
+  transform: translate(-50%, -50%);
+  animation: aoeSweep 0.36s ease-out forwards;
+}
+@keyframes aoeSweep {
+  0% { opacity: 0; transform: translate(-50%, 10px) scaleX(0.35); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scaleX(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -95%) scaleX(1.2); }
+}
+
+.target-pill {
+  display: inline-block;
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 3px;
+  margin-right: 4px;
+  font-weight: 700;
+}
+.target-all { color: #7ce3ff; background: rgba(124, 227, 255, 0.16); border: 1px solid rgba(124, 227, 255, 0.45); }
+.target-random { color: #be8cff; background: rgba(190, 140, 255, 0.16); border: 1px solid rgba(190, 140, 255, 0.45); }
+.target-single { color: #f0c975; background: rgba(240, 201, 117, 0.12); border: 1px solid rgba(240, 201, 117, 0.35); }
+
+@media (max-width: 900px) {
+  .enemy-formation { top: 26px; left: 3%; right: 3%; gap: 4px; }
+  .enemy-formation .fighter-rig.rig-enemy { width: 32%; }
+}
+
+/* === Comprehensive 2K / 4K High-DPI Typography & UI Scaling === */
+@media (min-width: 1700px) {
+  html, body { font-size: 15px; }
+  .brand-title { font-size: 22px; }
+  .brand-sub { font-size: 13px; }
+  .btn, .btn-sm { font-size: 14px; padding: 6px 13px; }
+  .btn-xs { font-size: 13px; padding: 4px 10px; }
+  .panel h2 { font-size: 18px; }
+  .panel h3 { font-size: 14px; }
+  .power-badge { font-size: 13px; padding: 3px 10px; }
+  .realm-name { font-size: 21px; }
+  .root-badge, .bar-label, .overflow-hint { font-size: 13px; }
+  .stat-cell { font-size: 14.5px; padding: 6px 10px; }
+  .syn-chip, .law-chip { font-size: 13px; padding: 4px 9px; }
+  .tag-pill, .eng-pill, .target-pill { font-size: 12px; padding: 1px 6px; }
+  .equip-name, .tech-name { font-size: 14.5px; }
+  .equip-slot-label, .tech-lv { font-size: 13px; }
+  .equip-stats, .tech-desc, .talent-item { font-size: 13.5px; }
+  .floor-title { font-size: 18px; }
+  .floor-realm, .run-meta, .hint-text { font-size: 13.5px; }
+  .wave-node { width: 26px; height: 26px; font-size: 13px; }
+  .stage-status-pill, .suppression-badge, .enrage-badge { font-size: 13px; padding: 3px 10px; }
+  .combo-counter { font-size: 14px; }
+  .combo-counter span { font-size: 17px; }
+  .overhead-hud { width: 196px; padding: 6px 9px; }
+  .enemy-formation.pack-3 .overhead-hud { max-width: 152px; }
+  .enemy-formation.pack-2 .overhead-hud { max-width: 174px; }
+  .overhead-name, .enemy-formation.pack-3 .overhead-name { font-size: 12.5px; }
+  .trait-pill, .status-pill { font-size: 11.5px; padding: 2px 7px; }
+  .float-num { font-size: 18px; }
+  .float-num.crit { font-size: 23px; }
+  .vfx-callout { font-size: 21px; }
+  .combat-log { font-size: 14.5px; line-height: 1.65; }
+  .log-time { font-size: 13px; }
+  .modal-title { font-size: 26px; }
+  .modal-sub { font-size: 15px; }
+  .choice-type, .choice-key, .match-badge { font-size: 13px; }
+  .choice-name { font-size: 18px; }
+  .boon-headline { font-size: 16px; }
+  .choice-desc { font-size: 14.5px; }
+  .summary-val { font-size: 22px; }
+  .summary-label { font-size: 13.5px; }
+}
+
+/* 4K Desktop (2560px CSS width at 150% Windows scale, or 2K ultrawide) */
+@media (min-width: 2300px) {
+  html, body { font-size: 17.5px; }
+  .app-shell { max-width: 2480px; padding: 14px 20px; gap: 14px; }
+  .main-grid { grid-template-columns: clamp(390px, 22vw, 520px) minmax(560px, 1fr) clamp(410px, 23vw, 540px); gap: 16px; }
+  .panel { padding: 18px; }
+  .topbar { padding: 12px 20px; }
+  .brand-seal { width: 46px; height: 46px; font-size: 26px; }
+  .brand-title { font-size: 26px; }
+  .brand-sub { font-size: 15px; }
+  .btn, .btn-sm { font-size: 16px; padding: 8px 16px; }
+  .btn-xs { font-size: 14.5px; padding: 5px 12px; }
+  .panel h2 { font-size: 21px; }
+  .panel h3 { font-size: 16px; }
+  .power-badge { font-size: 15px; padding: 4px 12px; }
+  .realm-name { font-size: 24px; }
+  .root-badge, .bar-label, .overflow-hint { font-size: 15px; }
+  .stat-cell { font-size: 16.5px; padding: 8px 12px; }
+  .syn-chip, .law-chip { font-size: 15px; padding: 5px 11px; }
+  .tag-pill, .eng-pill, .target-pill { font-size: 13.5px; padding: 2px 7px; }
+  .equip-name, .tech-name { font-size: 16.5px; }
+  .equip-slot-label, .tech-lv { font-size: 15px; }
+  .equip-stats, .tech-desc, .talent-item { font-size: 15.5px; }
+  .floor-title { font-size: 22px; }
+  .floor-realm, .run-meta, .hint-text { font-size: 15.5px; }
+  .wave-node { width: 30px; height: 30px; font-size: 15px; }
+  .arena-stage { --arena-h: clamp(540px, 60vh, 880px); --sprite-sz: clamp(92px, 8.2vh, 128px); max-width: 920px; }
+  .stage-status-pill, .suppression-badge, .enrage-badge { font-size: 15px; padding: 4px 12px; }
+  .combo-counter { font-size: 16px; }
+  .combo-counter span { font-size: 20px; }
+  .overhead-hud { width: 228px; padding: 7px 10px; }
+  .enemy-formation.pack-3 .overhead-hud { max-width: 185px; }
+  .enemy-formation.pack-2 .overhead-hud { max-width: 210px; }
+  .overhead-name, .enemy-formation.pack-3 .overhead-name { font-size: 14.5px; }
+  .bar-oh { height: 11px; }
+  .trait-pill, .status-pill { font-size: 13px; padding: 2px 8px; }
+  .summon-unit { width: 40px; height: 40px; font-size: 22px; }
+  .float-num { font-size: 22px; }
+  .float-num.crit { font-size: 28px; }
+  .vfx-callout { font-size: 25px; }
+  .floor-banner-overlay { font-size: 28px; }
+  .combat-log { font-size: 16.5px; line-height: 1.7; padding: 12px 16px; }
+  .log-time { font-size: 14.5px; }
+  .modal-box { max-width: 1120px; padding: 30px 34px; }
+  .modal-box.wide { max-width: 1440px; }
+  .modal-title { font-size: 30px; }
+  .modal-sub { font-size: 17px; }
+  .choice-card { padding: 22px 20px; gap: 10px; }
+  .choice-type, .choice-key, .match-badge { font-size: 15px; }
+  .choice-name { font-size: 21px; }
+  .boon-headline { font-size: 19px; }
+  .choice-desc { font-size: 16.5px; line-height: 1.6; }
+  .summary-val { font-size: 26px; }
+  .summary-label { font-size: 15.5px; }
+}
+
+/* Native 4K (3840x2160 at 100%~125% Windows scale) */
+@media (min-width: 3050px) {
+  html, body { font-size: 21px; }
+  .app-shell { max-width: 3360px; padding: 18px 28px; gap: 18px; }
+  .main-grid { grid-template-columns: clamp(500px, 23vw, 680px) minmax(720px, 1fr) clamp(520px, 24vw, 720px); gap: 22px; }
+  .panel { padding: 22px; }
+  .brand-title { font-size: 32px; }
+  .brand-sub { font-size: 18px; }
+  .btn, .btn-sm { font-size: 19px; padding: 10px 20px; }
+  .btn-xs { font-size: 17px; padding: 6px 14px; }
+  .panel h2 { font-size: 25px; }
+  .panel h3 { font-size: 19px; }
+  .realm-name { font-size: 30px; }
+  .root-badge, .bar-label, .overflow-hint { font-size: 18px; }
+  .stat-cell { font-size: 20px; padding: 10px 14px; }
+  .syn-chip, .law-chip { font-size: 18px; padding: 6px 13px; }
+  .tag-pill, .eng-pill, .target-pill { font-size: 16px; padding: 2px 9px; }
+  .equip-name, .tech-name { font-size: 20px; }
+  .equip-slot-label, .tech-lv { font-size: 18px; }
+  .equip-stats, .tech-desc, .talent-item { font-size: 18.5px; }
+  .floor-title { font-size: 26px; }
+  .floor-realm, .run-meta, .hint-text { font-size: 18.5px; }
+  .wave-node { width: 36px; height: 36px; font-size: 18px; }
+  .arena-stage { --arena-h: clamp(720px, 60vh, 1180px); --sprite-sz: clamp(118px, 8.5vh, 165px); max-width: 1220px; }
+  .overhead-hud { width: 280px; padding: 9px 12px; }
+  .enemy-formation.pack-3 .overhead-hud { max-width: 240px; }
+  .overhead-name, .enemy-formation.pack-3 .overhead-name { font-size: 17px; }
+  .trait-pill, .status-pill { font-size: 15.5px; }
+  .summon-unit { width: 48px; height: 48px; font-size: 26px; }
+  .float-num { font-size: 26px; }
+  .float-num.crit { font-size: 34px; }
+  .combat-log { font-size: 20px; }
+  .log-time { font-size: 17px; }
+  .modal-box { max-width: 1440px; }
+  .modal-box.wide { max-width: 1860px; }
+  .modal-title { font-size: 36px; }
+  .modal-sub { font-size: 21px; }
+  .choice-type, .choice-key, .match-badge { font-size: 18px; }
+  .choice-name { font-size: 26px; }
+  .boon-headline { font-size: 23px; }
+  .choice-desc { font-size: 20px; }
+}

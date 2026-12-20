@@ -33,20 +33,21 @@
   };
 
   const AFFIX_POOL = [
-    { key: 'critRate', label: '暴击率', min: 0.04, max: 0.09, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'critDmg', label: '暴击伤害', min: 0.12, max: 0.28, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'atkSpeedPct', label: '攻速', min: 0.06, max: 0.14, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'cdr', label: '冷却缩减', min: 0.05, max: 0.11, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'lifesteal', label: '生命偷取', min: 0.03, max: 0.06, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'dodge', label: '闪避', min: 0.03, max: 0.07, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'atkPct', label: '攻击', min: 0.06, max: 0.13, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'maxHpPct', label: '气血', min: 0.08, max: 0.16, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'burnDmgPct', label: '灼烧伤害', min: 0.15, max: 0.28, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'poisonDmgPct', label: '剧毒伤害', min: 0.15, max: 0.28, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'detonateDmgPct', label: '引爆伤害', min: 0.14, max: 0.26, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'summonDmgPct', label: '召唤伤害', min: 0.15, max: 0.3, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'skillDmgPct', label: '技能伤害', min: 0.1, max: 0.2, fmt: (v) => `+${Math.round(v * 100)}%` },
-    { key: 'qiGainPct', label: '修为获取', min: 0.1, max: 0.22, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'critRate', label: '暴击率', min: 0.03, max: 0.06, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'critDmg', label: '暴击伤害', min: 0.08, max: 0.18, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'atkSpeedPct', label: '攻速', min: 0.04, max: 0.09, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'cdr', label: '冷却缩减', min: 0.03, max: 0.08, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'lifesteal', label: '生命偷取', min: 0.02, max: 0.04, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'dodge', label: '闪避', min: 0.02, max: 0.05, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'atkPct', label: '攻击', min: 0.04, max: 0.09, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'maxHpPct', label: '气血', min: 0.05, max: 0.11, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'burnDmgPct', label: '灼烧伤害', min: 0.1, max: 0.2, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'poisonDmgPct', label: '剧毒伤害', min: 0.1, max: 0.2, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'detonateDmgPct', label: '引爆伤害', min: 0.1, max: 0.18, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'summonDmgPct', label: '召唤伤害', min: 0.1, max: 0.2, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'skillDmgPct', label: '技能伤害', min: 0.07, max: 0.14, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'cleavePct', label: '普攻溅射', min: 0.12, max: 0.22, fmt: (v) => `+${Math.round(v * 100)}%` },
+    { key: 'qiGainPct', label: '修为获取', min: 0.08, max: 0.16, fmt: (v) => `+${Math.round(v * 100)}%` },
   ];
 
   const NATAL_ARTIFACTS = [
@@ -139,7 +140,7 @@
     const allowNatal = Boolean(options.allowNatal);
     const slotPool = allowNatal ? ['weapon', 'armor', 'accessory', 'natal'] : ['weapon', 'armor', 'accessory'];
     const slot = options.slot || rng.pick(slotPool);
-    const scale = Math.pow(1.15, floor - 1);
+    const scale = Math.pow(1.12, floor - 1);
 
     if (slot === 'natal') {
       const tpl = rng.pick(NATAL_ARTIFACTS);

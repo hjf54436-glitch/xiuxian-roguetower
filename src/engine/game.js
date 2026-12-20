@@ -41,7 +41,8 @@
       this.wavePlan = [];
       this.advanceTimer = 0;
       this.advanceDuration = 0.8;
-      this.enemy = null;
+      this.enemies = [];
+      this.encounterKind = 'mob';
       this.lootBag = [];
       this.pendingChoices = null;
       this.pendingReplace = null;
@@ -73,13 +74,65 @@
       const orig = G.ORIGINS.find((r) => r.id === originId) || G.ORIGINS[0];
       this.player.spiritRoot = orig;
       this.player.rerolls = orig.startRerolls || 2;
-      if (orig.starterTech) {
-        this.player.techniques.push({ id: orig.starterTech, level: 1, cdTimer: 0, cdMax: 3.6 });
-      }
       this.recalcStats(true);
       this.setupFloor(1);
       this.log(`✨ 出身【${orig.name}】，踏入问仙塔！${orig.flavor}`, 'highlight');
-      this.enterAdvancing();
+      this.openStarterDraft();
+    }
+
+    openStarterDraft() {
+      // Offer 3 distinct-element starter techniques (at least 1 single/active + 1 AoE or Summon) so every run starts differently!
+      const singlePool = G.TECHNIQUES.filter((t) => t.kind === 'active' && t.target === 'single' && (t.rarity === 'common' || t.rarity === 'uncommon'));
+      const aoeOrSummonPool = G.TECHNIQUES.filter(
+        (t) => (t.target === 'all' && t.rarity !== 'legendary') || (t.engine === 'summon' && t.rarity === 'rare')
+      );
+      const anyPool = G.TECHNIQUES.filter((t) => t.rarity === 'common' || t.rarity === 'uncommon' || t.rarity === 'rare');
+
+      const chosen = [];
+      const usedIds = new Set();
+      const usedEls = new Set();
+      const tryPick = (pool) => {
+        const filtered = pool.filter((t) => !usedIds.has(t.id) && !usedEls.has(t.tag));
+        const src = filtered.length ? filtered : pool.filter((t) => !usedIds.has(t.id));
+        if (!src.length) return;
+        const pick = this.rng.pick(src);
+        chosen.push(pick);
+        usedIds.add(pick.id);
+        usedEls.add(pick.tag);
+      };
+
+      tryPick(singlePool);
+      tryPick(aoeOrSummonPool);
+      tryPick(anyPool);
+
+      this.phase = 'CHOICE';
+      this.pendingChoices = {
+        id: ++this._choiceSeq,
+        mode: 'cards',
+        draftKind: 'starter',
+        isStarter: true,
+        columns: 3,
+        picksTotal: 1,
+        picksRemaining: 1,
+        title: '初入仙途 · 择起手功法',
+        subtitle: `出身【${this.player.spiritRoot.name}】已定，择一门起手功法开启本局流派（可按 R 刷新）！`,
+        allowSkip: false,
+        canReroll: true,
+        options: this.rng.shuffle(chosen).map((tpl) => ({
+          type: 'technique',
+          data: tpl,
+          isUpgrade: false,
+          willReplace: false,
+          nextLevel: 1,
+          matchBadge:
+            tpl.engine === 'summon'
+              ? { text: '🗡 召唤起手', tone: 'jade' }
+              : tpl.target === 'all'
+              ? { text: '🌊 群体清场起手', tone: 'azure' }
+              : { text: '🎯 单体爆发起手', tone: 'gold' },
+        })),
+      };
+      this.emit('STATE_CHANGE', this.getSnapshot());
     }
 
     recalcStats(fullHeal) {
@@ -102,15 +155,25 @@
       this.floor = floor;
       this.wave = 0;
       this.floorTrait = floor >= 2 ? this.rng.pick(Object.keys(G.ENEMY_TRAITS)) : null;
-      const tailEvent = this.rng.pick(['pavilion', 'pavilion', 'chest', 'spring', 'forge']);
-      const preBoss = this.player.hp / this.player.stats.maxHp < 0.6 ? 'spring' : this.rng.pick(['spring', 'forge', 'chest']);
+
+      // Strictly 1 modal choice per floor (continuous 3-4 fights + 1 zero-popup pickup/rest -> 1 meaningful end-of-floor choice!)
       if (floor % 5 === 0) {
-        this.wavePlan = ['mob', 'pickup', 'buff', 'elite', preBoss, 'boss'];
+        // Boss floor: 2 fights -> automatic spring rest (no popup!) -> Boss -> 1 high-rarity 4-pick-1 reward
+        this.wavePlan = ['mob', 'elite', 'rest', 'boss'];
       } else if (floor % 3 === 0) {
-        this.wavePlan = ['mob', 'pickup', 'buff', 'mob', 'elite', 'pavilion'];
+        // Elite floor: 2 mobs -> zero-popup pickup -> Elite -> 4-pick-1 Pavilion
+        this.wavePlan = ['mob', 'mob', 'pickup', 'elite', 'pavilion'];
+      } else if (floor % 2 === 0) {
+        // Even floor: 3 fights + pickup -> curated utility (Forge / Chest / Spring / Buff)
+        const endNode = this.player.hp / this.player.stats.maxHp < 0.55
+          ? 'spring'
+          : this.rng.pick(['buff', 'forge', 'chest', 'pavilion']);
+        this.wavePlan = ['mob', 'mob', 'pickup', 'mob', endNode];
       } else {
-        this.wavePlan = ['mob', 'pickup', 'buff', 'mob', 'mob', tailEvent];
+        // Odd floor: 3 fights + pickup -> classic 3-pick-1 Buff
+        this.wavePlan = ['mob', 'mob', 'pickup', 'mob', 'buff'];
       }
+
       this._justEnteredFloor = true;
       if (this.floorTrait) {
         const tr = G.ENEMY_TRAITS[this.floorTrait];
@@ -121,7 +184,7 @@
 
     enterAdvancing() {
       this.phase = 'ADVANCING';
-      this.enemy = null;
+      this.enemies = [];
       this.advanceTimer = 0;
       const nextNode = this.wavePlan[this.wave];
       if (this._justEnteredFloor) {
@@ -129,8 +192,8 @@
         this.advanceDuration = 1.05;
       } else if (this.breakthroughQueued) {
         this.advanceDuration = 0.7;
-      } else if (nextNode === 'pickup') {
-        this.advanceDuration = 0.5;
+      } else if (nextNode === 'pickup' || nextNode === 'rest') {
+        this.advanceDuration = 0.55;
       } else {
         this.advanceDuration = 0.82;
       }
@@ -157,9 +220,9 @@
         this.spawnTribulation();
         return true;
       }
-      if (this.phase === 'COMBAT' && this.enemy && this.enemy.kind !== 'tribulation') {
+      if (this.phase === 'COMBAT' && this.encounterKind !== 'tribulation') {
         this.breakthroughQueued = true;
-        this.log('⛈ 已引动天劫！斩杀眼前之敌后即刻渡劫破境！', 'highlight');
+        this.log('⛈ 已引动天劫！斩杀眼前敌群后即刻渡劫破境！', 'highlight');
         this.emit('STATE_CHANGE', this.getSnapshot());
         return true;
       }
@@ -170,11 +233,12 @@
       this.breakthroughQueued = false;
       const targetIdx = this.player.realmIndex + 1;
       const overflow = this.getOverflowBonus();
-      this.enemy = G.createTribulationEnemy(targetIdx, this.floor, overflow);
+      this.enemies = G.createTribulationEnemy(targetIdx, this.floor, overflow);
+      this.encounterKind = 'tribulation';
       this.phase = 'COMBAT';
       G.Combat.initCombat(this);
       const softenPct = Math.round(overflow * 25);
-      this.log(`⛈ 【${this.enemy.name}】降临！${softenPct > 0 ? `（道基沉淀削弱 ${softenPct}%）` : ''}`, 'highlight');
+      this.log(`⛈ 【${this.enemies[0].name}】降临！${softenPct > 0 ? `（道基沉淀削弱 ${softenPct}%）` : ''}`, 'highlight');
       this.emit('STATE_CHANGE', this.getSnapshot());
     }
 
@@ -191,6 +255,7 @@
       }
       if (node === 'mob' || node === 'elite' || node === 'boss') this.spawnEnemy(node);
       else if (node === 'pickup') this.collectPickup();
+      else if (node === 'rest') this.collectAutoRest();
       else if (node === 'buff') this.openBuffDraft();
       else if (node === 'pavilion') this.openPavilionDraft(false);
       else if (node === 'chest') this.openChestEvent();
@@ -200,17 +265,19 @@
     }
 
     spawnEnemy(kind) {
-      this.enemy = G.createEnemy(this.rng, this.floor, kind, this.floorTrait);
+      this.enemies = G.createEncounter(this.rng, this.floor, kind, this.floorTrait, this.wave);
+      this.encounterKind = kind;
       this.phase = 'COMBAT';
       G.Combat.initCombat(this);
-      const realmName = G.REALMS[this.enemy.realmIndex].shortName;
-      const trText = this.enemy.traits.map((t) => G.ENEMY_TRAITS[t].icon + G.ENEMY_TRAITS[t].name).join(' ');
+      const main = this.enemies.find((e) => e.kind === kind) || this.enemies[0];
+      const realmName = G.REALMS[main.realmIndex].shortName;
+      const names = this.enemies.map((e) => e.name).join('、');
       if (kind === 'boss') {
-        this.log(`👹 第 ${this.floor} 层镇塔王【${this.enemy.name}】(${realmName}) ${trText}！`, 'danger');
+        this.log(`👹 第 ${this.floor} 层镇塔大殿！${main.title}【${main.name}】率 2 名护法现身(${realmName})！`, 'danger');
       } else if (kind === 'elite') {
-        this.log(`🔥 精英【${this.enemy.name}】(${realmName}) ${trText}！`, 'highlight');
+        this.log(`🔥 遭遇精英敌群【${names}】(${realmName})！`, 'highlight');
       } else {
-        this.log(`遭遇【${this.enemy.name}】(${realmName}) ${trText}`, 'muted');
+        this.log(`遭遇 ${this.enemies.length} 名妖兽：${names} (${realmName})。`, 'muted');
       }
       this.emit('STATE_CHANGE', this.getSnapshot());
     }
@@ -235,7 +302,7 @@
 
     handleDrop(enemy) {
       const p = this.player;
-      const dropChance = enemy.kind === 'boss' ? 1.0 : enemy.kind === 'elite' ? 0.62 : 0.25;
+      const dropChance = enemy.kind === 'boss' ? 1.0 : enemy.kind === 'elite' ? 0.5 : 0.18;
       if (!this.rng.chance(dropChance)) return;
       this.metrics.drops += 1;
       const roll = this.rng.next();
@@ -303,32 +370,39 @@
       return true;
     }
 
-    onEnemyDefeated() {
+    onSingleEnemyKilled(e) {
       const p = this.player;
-      const e = this.enemy;
       this.metrics.kills += 1;
-      const dur = p.combat ? p.combat.elapsed : 0;
-      this.emit('COMBAT_END', { kind: e.kind, duration: dur, floor: this.floor, won: true });
+      const qi = e.qiReward > 0 ? this.gainQi(e.qiReward, '斩妖') : 0;
+      this.emit('ENEMY_DEFEATED', { enemy: { ...e }, qi });
+      if (p.stats.mods.healOnKillPct > 0) {
+        const mult = e.kind === 'minion' ? 0.35 : 1.0;
+        G.Combat.healPlayer(this, p.stats.maxHp * p.stats.mods.healOnKillPct * mult);
+      }
+    }
 
-      if (e.kind === 'tribulation') {
-        this.onTribulationSuccess(e.targetRealmIndex);
+    onEncounterCleared() {
+      const p = this.player;
+      const kind = this.encounterKind;
+      const dur = p.combat ? p.combat.elapsed : 0;
+      this.emit('COMBAT_END', { kind, duration: dur, floor: this.floor, won: true });
+
+      if (kind === 'tribulation') {
+        this.onTribulationSuccess(this.enemies[0].targetRealmIndex);
         return;
       }
 
-      if (e.kind === 'boss') {
+      if (kind === 'boss') {
         this.metrics.bossesSlain += 1;
         p.rerolls += 1;
       }
-      const qi = this.gainQi(e.qiReward, '斩妖');
-      this.emit('ENEMY_DEFEATED', { enemy: { ...e }, qi });
-      this.log(`✓ 击败【${e.name}】，+${qi} 修为${e.kind === 'boss' ? '，刷新 +1' : ''}。`, 'victory');
+      this.log(`✓ 全歼本波敌群${kind === 'boss' ? '！斩魔刷新 +1' : ''}。`, 'victory');
 
-      if (p.stats.mods.healOnKillPct > 0) G.Combat.healPlayer(this, p.stats.maxHp * p.stats.mods.healOnKillPct);
-      this.handleDrop(e);
+      const dropRef = this.enemies.find((e) => e.kind === kind) || this.enemies[0];
+      if (dropRef) this.handleDrop(dropRef);
 
-      if (e.kind === 'boss') {
-        // Modest 25% boss heal (HP remains a real resource!)
-        G.Combat.healPlayer(this, p.stats.maxHp * 0.25, true, true);
+      if (kind === 'boss') {
+        G.Combat.healPlayer(this, p.stats.maxHp * 0.2, true, true);
         this.openPavilionDraft(true);
       } else {
         this.advanceWaveIndex();
@@ -397,11 +471,10 @@
 
     onPlayerDefeated() {
       const p = this.player;
-      const e = this.enemy;
       const dur = p.combat ? p.combat.elapsed : 0;
-      if (e) this.emit('COMBAT_END', { kind: e.kind, duration: dur, floor: this.floor, won: false });
+      this.emit('COMBAT_END', { kind: this.encounterKind, duration: dur, floor: this.floor, won: false });
 
-      if (e && e.kind === 'tribulation') {
+      if (this.encounterKind === 'tribulation') {
         const realm = G.REALMS[p.realmIndex];
         const lostQi = Math.round(realm.qiRequired * 0.35);
         p.qi = Math.max(0, p.qi - lostQi);
@@ -477,6 +550,15 @@
       return null;
     }
 
+    collectAutoRest() {
+      const p = this.player;
+      const heal = G.Combat.healPlayer(this, p.stats.maxHp * 0.28, false, true);
+      const pk = { icon: '💧', name: '战前灵泉', text: `自动调息回血 +${heal}`, color: '#6bd49b' };
+      this.log(`💧 踏过战前灵泉，自动调息回复 ${heal} 气血，迎战镇塔妖王！`, 'victory');
+      this.emit('PICKUP_COLLECTED', pk);
+      this.advanceWaveIndex();
+    }
+
     collectPickup() {
       const p = this.player;
       const pk = this.rng.pick(G.ROAD_PICKUPS);
@@ -544,7 +626,7 @@
       const eqOpt = this._buildCardOption('equipment', isBoss, usedKeys);
       if (eqOpt) options.push(eqOpt);
 
-      const picks = isBoss ? 2 : 1;
+      const picks = 1;
       this.phase = 'CHOICE';
       this.pendingChoices = {
         id: ++this._choiceSeq,
@@ -553,10 +635,10 @@
         columns: 4,
         picksTotal: picks,
         picksRemaining: picks,
-        title: isBoss ? `斩魔重赏 · 四选二（第 ${this.floor} 层）` : '🏛 四象机缘阁 · 四选一',
+        title: isBoss ? `斩魔重赏 · 第 ${this.floor} 层通关（四选一）` : '🏛 四象机缘阁 · 四选一',
         subtitle: isBoss
-          ? `妖王伏诛！气血回复 25%，刷新 +1 —— 请任选 ${picks} 项带走！`
-          : '功法、天赋引擎、道韵增幅、法宝四象齐聚。',
+          ? '妖王伏诛！回复 20% 气血，刷新 +1 —— 请择一高品重赏！'
+          : '功法、天赋引擎、道韵增幅、法宝四象齐聚，每层仅此一次抉择。',
         allowSkip: !isBoss,
         canReroll: true,
         skipQi: Math.round(30 * Math.pow(1.16, this.floor - 1)),
@@ -740,7 +822,8 @@
       if (pc.picksTotal && pc.picksRemaining < pc.picksTotal) return false;
       this.player.rerolls -= 1;
       this.log(`🎲 使用【悟道刷新】（剩余 ${this.player.rerolls}）。`, 'muted');
-      if (pc.draftKind === 'pavilion') this.openPavilionDraft(false);
+      if (pc.draftKind === 'starter') this.openStarterDraft();
+      else if (pc.draftKind === 'pavilion') this.openPavilionDraft(false);
       else if (pc.draftKind === 'boss') this.openPavilionDraft(true);
       else this.openBuffDraft();
       return true;
@@ -899,8 +982,9 @@
         this.emit('STATE_CHANGE', this.getSnapshot());
         return true;
       }
+      const isStarter = Boolean(pc && pc.isStarter);
       this.pendingChoices = null;
-      if (wasBreakthrough) this.enterAdvancing();
+      if (wasBreakthrough || isStarter) this.enterAdvancing();
       else this.advanceWaveIndex();
       return true;
     }
@@ -925,7 +1009,7 @@
         for (let i = 0; i < subSteps; i++) {
           if (this.phase !== 'COMBAT') break;
           G.Combat.stepCombat(this, stepDt);
-          if (this.enemy && this.enemy.hp <= 0) { this.onEnemyDefeated(); break; }
+          if (G.Combat.aliveEnemies(this).length === 0) { this.onEncounterCleared(); break; }
           if (this.player.hp <= 0) { this.onPlayerDefeated(); break; }
         }
       }
@@ -945,7 +1029,8 @@
         paused: this.paused,
         settings: { ...this.settings },
         player: this.player,
-        enemy: this.enemy,
+        enemies: this.enemies,
+        encounterKind: this.encounterKind,
         lootBag: this.lootBag,
         pendingChoices: this.pendingChoices,
         pendingReplace: this.pendingReplace,
